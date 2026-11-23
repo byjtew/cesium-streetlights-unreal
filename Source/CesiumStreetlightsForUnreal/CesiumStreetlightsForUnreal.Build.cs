@@ -46,6 +46,12 @@ public class CesiumStreetlightsForUnreal : ModuleRules
 			);
 		
 		
+		// Headers of Cesium include Windows.h, whose min and max macros break the engine headers included after them
+		if (Target.Platform == UnrealTargetPlatform.Win64)
+		{
+			PrivateDefinitions.Add("NOMINMAX");
+		}
+
 		if (Target.bBuildEditor)
 		{
 			PrivateDependencyModuleNames.Add("UnrealEd");
