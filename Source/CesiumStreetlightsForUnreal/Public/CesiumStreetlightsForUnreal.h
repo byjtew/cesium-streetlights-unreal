@@ -5,7 +5,7 @@
 #include "Modules/ModuleManager.h"
 
 
-DECLARE_LOG_CATEGORY_EXTERN(LogCesiumStreetlights, Log, All);
+CESIUMSTREETLIGHTSFORUNREAL_API DECLARE_LOG_CATEGORY_EXTERN(LogCesiumStreetlights, Log, All);
 
 class FCesiumStreetlightsForUnrealModule : public IModuleInterface
 {

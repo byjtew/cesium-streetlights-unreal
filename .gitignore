@@ -109,3 +109,6 @@ _vcpkg/
 *.osm.pbf
 *.shp
 *.gol
+
+# Rust build output
+Source/ThirdParty/CesiumStreetlightsOverture/target/

@@ -39,12 +39,18 @@ public class CesiumStreetlightsForUnreal : ModuleRules
 				"Engine",
 				"Slate",
 				"SlateCore",
-				"Geodesk"
+				"Niagara",
+				"DeveloperSettings"
 				// ... add private dependencies that you statically link with here ...	
 			}
 			);
 		
 		
+		if (Target.bBuildEditor)
+		{
+			PrivateDependencyModuleNames.Add("UnrealEd");
+		}
+
 		DynamicallyLoadedModuleNames.AddRange(
 			new string[]
 			{

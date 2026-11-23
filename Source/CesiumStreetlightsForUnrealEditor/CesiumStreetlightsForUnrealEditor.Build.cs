@@ -1,4 +1,5 @@
-﻿using UnrealBuildTool;
+﻿using System.IO;
+using UnrealBuildTool;
 
 public class CesiumStreetlightsForUnrealEditor : ModuleRules
 {
@@ -20,8 +21,29 @@ public class CesiumStreetlightsForUnrealEditor : ModuleRules
                 "CoreUObject",
                 "Engine",
                 "Slate",
-                "SlateCore"
+                "SlateCore",
+                "CesiumRuntime",
+                "Json",
+                "AssetRegistry",
+                "AssetTools",
+                "Projects",
+                "PropertyEditor",
+                "ToolMenus",
+                "UnrealEd"
             }
         );
+
+        // Built from Source/ThirdParty/CesiumStreetlightsOverture with `cargo rustc --release --lib --crate-type staticlib`
+        string OvertureLibraries = Path.Combine(ModuleDirectory, "..", "ThirdParty", "CesiumStreetlightsOverture", "lib");
+        if (Target.Platform == UnrealTargetPlatform.Win64)
+        {
+            PublicAdditionalLibraries.Add(Path.Combine(OvertureLibraries, "Win64", "cesium_streetlights_overture.lib"));
+            PublicSystemLibraries.AddRange(new string[] { "advapi32.lib", "bcrypt.lib", "dbghelp.lib", "ntdll.lib", "userenv.lib", "ws2_32.lib" });
+            PrivateDefinitions.Add("WITH_CESIUM_STREETLIGHTS_OVERTURE=1");
+        }
+        else
+        {
+            PrivateDefinitions.Add("WITH_CESIUM_STREETLIGHTS_OVERTURE=0");
+        }
     }
 }

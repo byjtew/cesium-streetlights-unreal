@@ -23,16 +23,17 @@
 			"Name": "CesiumStreetlightsForUnrealEditor",
 			"Type": "Editor",
 			"LoadingPhase": "Default"
-		},
-		{
-			"Name": "Geodesk",
-			"Type": "Runtime",
-			"LoadingPhase": "Default"
 		}
 	],
     "Plugins": [
         {
             "Name": "CesiumForUnreal",
+            "Enabled": true,
+            "Optional": false,
+            "MarketplaceURL": "com.epicgames.launcher://ue/marketplace/content/87b0d05800a545d49bf858ef3458c4f7"
+        },
+        {
+            "Name": "Niagara",
             "Enabled": true
         }
     ]
