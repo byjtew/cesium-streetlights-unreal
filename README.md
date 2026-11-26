@@ -2,7 +2,9 @@
 
 A plugin extension for the [Cesium for Unreal](https://github.com/CesiumGS/cesium-unreal) plugin that enables users to create and manage street-lighting from OpenStreetMap data.
 
-![Picture of Zurich at night](Resources/ZurichAtNight.png)
+![Zurich at night](Resources/ZurichAtNight.jpg)
+
+![Manhattan at night](Resources/ManhattanAtNight.jpg)
 
 > [!CAUTION]  
 > This repository is in **early development** and is not ready **at all** for any production or development use yet.
