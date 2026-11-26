@@ -19,6 +19,7 @@ public:
 	ACesiumStreetlightsVolume();
 
 	virtual bool ShouldTickIfViewportsOnly() const override { return true; }
+	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void PostRegisterAllComponents() override;
 
@@ -40,7 +41,7 @@ public:
 	UFUNCTION(
 		CallInEditor,
 		Category = "Cesium Streetlights",
-		meta=(ToolTip="Open the streetlights baker centered on this volume, to fill its baked data.")
+		meta=(ToolTip="Open the baker, centered here.")
 	)
 	void OpenBaker();
 
@@ -49,27 +50,27 @@ public:
 	static FBakerRequested BakerRequested;
 #endif
 
-	UPROPERTY(EditAnywhere)
+	UPROPERTY(EditAnywhere, Category="Cesium Streetlights")
 	USceneComponent* Root;
 
 	UPROPERTY(
 		EditAnywhere, BlueprintReadWrite,
 		Category="Cesium Streetlights",
-		meta=(ToolTip="Niagara system rendering the streetlights. See UpdateStreetlightsRenderer for the user parameters it receives.")
+		meta=(ToolTip="Niagara system that draws the streetlights.")
 	)
 	TObjectPtr<UNiagaraSystem> StreetlightsSystem;
 
 	UPROPERTY(
 		EditAnywhere, BlueprintReadWrite,
 		Category="Cesium Streetlights",
-		meta=(ToolTip="How the streetlights look. Without a style asset, the default look is used.")
+		meta=(ToolTip="How the streetlights look. Leave empty for the default look.")
 	)
 	TObjectPtr<UCesiumStreetlightsStyle> Style;
 
 	UPROPERTY(
 		EditAnywhere, BlueprintReadWrite,
 		Category="Cesium Streetlights",
-		meta=(ToolTip="The streetlights to render, baked from Tools > Cesium Streetlights.")
+		meta=(ToolTip="Streetlights to show. Bake them from Tools > Cesium Streetlights.")
 	)
 	TObjectPtr<UCesiumStreetlightsBakedData> BakedData;
 
@@ -79,7 +80,7 @@ public:
 	UPROPERTY(
 		EditAnywhere, BlueprintReadWrite,
 		Category="Cesium Streetlights",
-		meta=(ToolTip="When ticked, replaces the threshold of the plugin settings for this volume: a streetlight is not rendered when its attenuation radius covers less than this fraction of half the view width.", EditCondition="OverrideMinScreenRadiusForStreetlights", ClampMin="0.0001", UIMin="0.0001", UIMax="1.0")
+		meta=(ToolTip="Tick to use a threshold of its own for this volume, instead of the one in the plugin settings.", EditCondition="OverrideMinScreenRadiusForStreetlights", ClampMin="0.0001", UIMin="0.0001", UIMax="1.0")
 	)
 	double MinScreenRadiusForStreetlights = 0.02;
 

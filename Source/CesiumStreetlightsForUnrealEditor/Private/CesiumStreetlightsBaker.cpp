@@ -12,12 +12,16 @@
 #include "CesiumStreetlightsHeightSampler.h"
 #include "CesiumStreetlightsVolume.h"
 #include "Containers/Ticker.h"
+#include "DetailCategoryBuilder.h"
+#include "DetailLayoutBuilder.h"
+#include "DetailWidgetRow.h"
 #include "DrawDebugHelpers.h"
 #include "Editor.h"
 #include "EngineUtils.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Framework/Docking/TabManager.h"
 #include "Framework/Notifications/NotificationManager.h"
+#include "IDetailCustomization.h"
 #include "IDetailsView.h"
 #include "LevelEditorViewport.h"
 #include "Misc/MessageDialog.h"
@@ -25,12 +29,18 @@
 #include "Modules/ModuleManager.h"
 #include "ObjectTools.h"
 #include "PropertyEditorModule.h"
+#include "Styling/SlateStyle.h"
+#include "Styling/SlateStyleRegistry.h"
 #include "Selection.h"
 #include "UObject/UObjectIterator.h"
+#include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SHyperlink.h"
+#include "Widgets/Layout/SBox.h"
 #include "Widgets/Notifications/SNotificationList.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SWindow.h"
+#include "Widgets/Text/STextBlock.h"
 
 
 namespace
@@ -51,6 +61,44 @@ namespace
 	};
 
 	TSharedPtr<FBakeJob> ActiveJob;
+
+	/**
+	 * Adds, under the way the area is given, links to where to get it from.
+	 */
+	class FBakeOptionsCustomization : public IDetailCustomization
+	{
+	public:
+		virtual void CustomizeDetails(IDetailLayoutBuilder& detail_builder) override
+		{
+			IDetailCategoryBuilder& area = detail_builder.EditCategory(TEXT("Area"));
+			auto add_link = [&area](ECesiumStreetlightsBakeArea area_type, const TCHAR* name, const TCHAR* link, const TCHAR* url)
+			{
+				area.AddCustomRow(FText::FromString(name))
+					.Visibility(TAttribute<EVisibility>::CreateLambda([area_type]
+					{
+						return GetDefault<UCesiumStreetlightsBakeOptions>()->AreaType == area_type ? EVisibility::Visible : EVisibility::Collapsed;
+					}))
+					.NameContent()
+					[
+						SNew(STextBlock)
+						.Text(FText::FromString(name))
+						.Font(IDetailLayoutBuilder::GetDetailFont())
+					]
+					.ValueContent()
+					.HAlign(HAlign_Fill)
+					[
+						SNew(SHyperlink)
+						.Text(FText::FromString(link))
+						.ToolTipText(FText::FromString(url))
+						.OnNavigate_Lambda([url] { FPlatformProcess::LaunchURL(url, nullptr, nullptr); })
+					];
+			};
+
+			add_link(ECesiumStreetlightsBakeArea::MapUrl, TEXT("Overture Example"), TEXT("explore.overturemaps.org/#15/47.3769/8.5417"), TEXT("https://explore.overturemaps.org/#15/47.3769/8.5417"));
+			add_link(ECesiumStreetlightsBakeArea::MapUrl, TEXT("OpenStreetMap Example"), TEXT("openstreetmap.org/#map=15/47.3769/8.5417"), TEXT("https://www.openstreetmap.org/#map=15/47.3769/8.5417"));
+			add_link(ECesiumStreetlightsBakeArea::BoundingBox, TEXT("Bounding Box Tool"), TEXT("boundingbox.klokantech.com (copy as CSV)"), TEXT("https://boundingbox.klokantech.com/"));
+		}
+	};
 
 	TWeakPtr<SWindow>                         OpenedWindow;
 	TWeakPtr<IDetailsView>                    OpenedDetailsView;
@@ -303,6 +351,39 @@ void cesium_streetlights_baker::Cancel()
 	}
 }
 
+FString cesium_streetlights_baker::GetBakeProblem(const UCesiumStreetlightsBakeOptions& options)
+{
+	if (not options.DataSource)
+	{
+		return TEXT("Choose a Data Source");
+	}
+	if (not options.HeightSampler)
+	{
+		return TEXT("Choose a Height Sampler");
+	}
+	if (const UCesiumStreetlightsTilesetHeightSampler* tileset_sampler = Cast<UCesiumStreetlightsTilesetHeightSampler>(options.HeightSampler); tileset_sampler && tileset_sampler->Tileset.IsNull())
+	{
+		return TEXT("Choose a tileset in the Height Sampler");
+	}
+	// Looked for rather than asked to Cesium, which would add one to the level
+	if (not TActorIterator<ACesiumGeoreference>(GEditor->GetEditorWorldContext().World()))
+	{
+		return TEXT("The level needs a CesiumGeoreference");
+	}
+	// Also guards the placement loop, which advances by a fraction of the spacing
+	if (options.Settings.Spacing < 1.0)
+	{
+		return TEXT("The spacing must be at least 1 meter");
+	}
+
+	FVector2D origin;
+	FBox2D    bounds;
+	double    radius = 0.0;
+	FString   area_problem;
+	options.GetArea(origin, bounds, radius, area_problem);
+	return area_problem;
+}
+
 void cesium_streetlights_baker::Bake(const UCesiumStreetlightsBakeOptions& options)
 {
 	auto warn = [](const TCHAR* message)
@@ -320,44 +401,22 @@ void cesium_streetlights_baker::Bake(const UCesiumStreetlightsBakeOptions& optio
 	UCesiumStreetlightsBakedData* baked_data = options.BakedData.LoadSynchronous();
 	if (not baked_data)
 	{
-		warn(TEXT("Choose the Baked Data asset to fill before baking streetlights"));
+		warn(TEXT("There is no baked data asset to bake the streetlights into"));
 		return;
 	}
-	if (not options.DataSource)
+	if (const FString problem = GetBakeProblem(options); not problem.IsEmpty())
 	{
-		warn(TEXT("Choose a Data Source before baking streetlights"));
-		return;
-	}
-	if (not options.HeightSampler)
-	{
-		warn(TEXT("Choose a Height Sampler before baking streetlights"));
+		warn(*problem);
 		return;
 	}
 
-	ACesiumGeoreference* georeference = ACesiumGeoreference::GetDefaultGeoreference(GEditor->GetEditorWorldContext().World());
-	if (not georeference)
-	{
-		warn(TEXT("The level needs a CesiumGeoreference to bake streetlights"));
-		return;
-	}
-
-	const FCesiumStreetlightsBakingSettings& settings = options.Settings;
-	if (settings.Spacing < 1.0)
-	{
-		// Guards the placement loop, which advances by a fraction of the spacing
-		warn(TEXT("The spacing of streetlights must be at least 1 meter"));
-		return;
-	}
-
-	FVector2D origin;
-	FBox2D    bounds;
-	double    radius = 0.0;
-	FString   area_error;
-	if (not options.GetArea(origin, bounds, radius, area_error))
-	{
-		warn(*area_error);
-		return;
-	}
+	ACesiumGeoreference*                     georeference = ACesiumGeoreference::GetDefaultGeoreference(GEditor->GetEditorWorldContext().World());
+	const FCesiumStreetlightsBakingSettings& settings     = options.Settings;
+	FVector2D                                origin;
+	FBox2D                                   bounds;
+	double                                   radius = 0.0;
+	FString                                  area_error;
+	options.GetArea(origin, bounds, radius, area_error);
 
 	Cancel();
 
@@ -463,7 +522,7 @@ void cesium_streetlights_baker::OpenWindow()
 	// The class default object, so that what is Config is remembered between editor sessions
 	UCesiumStreetlightsBakeOptions* options = GetMutableDefault<UCesiumStreetlightsBakeOptions>();
 
-	options->UpdateMapUrlLocation();
+	options->UpdateAreaFeedback();
 	if (UCesiumStreetlightsTilesetHeightSampler* tileset_sampler = Cast<UCesiumStreetlightsTilesetHeightSampler>(options->HeightSampler); tileset_sampler && not tileset_sampler->Tileset.IsValid())
 	{
 		if (const TActorIterator<ACesium3DTileset> first_tileset(GEditor->GetEditorWorldContext().World()); first_tileset)
@@ -477,13 +536,36 @@ void cesium_streetlights_baker::OpenWindow()
 	details_view_args.bHideSelectionTip = true;
 	details_view_args.NameAreaSettings  = FDetailsViewArgs::HideNameArea;
 	const TSharedRef<IDetailsView> details_view = FModuleManager::LoadModuleChecked<FPropertyEditorModule>("PropertyEditor").CreateDetailView(details_view_args);
+	details_view->RegisterInstancedCustomPropertyLayout(
+		UCesiumStreetlightsBakeOptions::StaticClass(),
+		FOnGetDetailCustomizationInstance::CreateLambda([]() -> TSharedRef<IDetailCustomization> { return MakeShared<FBakeOptionsCustomization>(); })
+	);
 	details_view->SetObject(options);
+
+	// Slate windows all carry the icon of the editor in their title bar: the one of the plugin goes in a header
+	const ISlateStyle* class_icons = FSlateStyleRegistry::FindSlateStyle(TEXT("CesiumStreetlightsClassIcons"));
+	const FSlateBrush* plugin_icon = class_icons ? class_icons->GetBrush(TEXT("ClassThumbnail.CesiumStreetlightsVolume")) : nullptr;
 
 	const TSharedRef<SWindow> window = SNew(SWindow)
 		.Title(FText::FromString(TEXT("Cesium Streetlights")))
-		.ClientSize(FVector2D(520.0, 720.0))
+		.ClientSize(FVector2D(520.0, 760.0))
 		[
 			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight().Padding(8.0f)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(0.0f, 0.0f, 8.0f, 0.0f)
+				[
+					SNew(SBox).WidthOverride(32.0f).HeightOverride(32.0f)
+					[
+						SNew(SImage).Image(plugin_icon)
+					]
+				]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				[
+					SNew(STextBlock).Text(FText::FromString(TEXT("Cesium Streetlights")))
+				]
+			]
 			+ SVerticalBox::Slot().FillHeight(1.0f)
 			[
 				details_view
@@ -495,7 +577,7 @@ void cesium_streetlights_baker::OpenWindow()
 				[
 					SNew(SButton)
 					.Text(FText::FromString(TEXT("Center on Selection or View")))
-					.ToolTipText(FText::FromString(TEXT("Move the center of the baked area to the selected actor or, without one, to the camera of the level viewport.")))
+					.ToolTipText(FText::FromString(TEXT("Center the area on the selected actor, or on the viewport camera if nothing is selected.")))
 					.OnClicked_Lambda([options, details_view]
 					{
 						const ACesiumGeoreference* georeference = ACesiumGeoreference::GetDefaultGeoreference(GEditor->GetEditorWorldContext().World());
@@ -517,9 +599,19 @@ void cesium_streetlights_baker::OpenWindow()
 				[
 					SNew(SButton)
 					.Text(FText::FromString(TEXT("Bake")))
-					.ToolTipText(FText::FromString(TEXT("Read the roads from the data source, place streetlights along them within the area and sample their heights.")))
+					.IsEnabled_Lambda([options] { return GetBakeProblem(*options).IsEmpty(); })
+					.ToolTipText_Lambda([options]
+					{
+						const FString problem = GetBakeProblem(*options);
+						return FText::FromString(problem.IsEmpty() ? FString(TEXT("Place streetlights along the roads of the area.")) : problem);
+					})
 					.OnClicked_Lambda([options, details_view]
 					{
+						// Nothing is created or replaced unless the bake can start
+						if (not GetBakeProblem(*options).IsEmpty())
+						{
+							return FReply::Handled();
+						}
 						if (options->BakedData.IsNull())
 						{
 							options->BakedData = CreateBakedDataAsset(*options);

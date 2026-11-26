@@ -33,8 +33,8 @@ void FCesiumStreetlightsForUnrealEditorModule::StartupModule()
         section.AddMenuEntry(
             "BakeCesiumStreetlights",
             LOCTEXT("BakeMenuEntry", "Cesium Streetlights"),
-            LOCTEXT("BakeMenuEntryToolTip", "Open the window that bakes streetlights into an asset."),
-            FSlateIcon(),
+            LOCTEXT("BakeMenuEntryToolTip", "Bake streetlights along roads."),
+            FSlateIcon(TEXT("CesiumStreetlightsClassIcons"), TEXT("ClassIcon.CesiumStreetlightsVolume")),
             FUIAction(FExecuteAction::CreateStatic(&cesium_streetlights_baker::OpenWindow))
         );
     }));

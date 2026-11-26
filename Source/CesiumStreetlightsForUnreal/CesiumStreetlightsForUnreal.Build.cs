@@ -7,6 +7,9 @@ public class CesiumStreetlightsForUnreal : ModuleRules
 	public CesiumStreetlightsForUnreal(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = ModuleRules.PCHUsageMode.UseExplicitOrSharedPCHs;
+
+		// The headers of Cesium use exceptions
+		bEnableExceptions = true;
 		
 		PublicIncludePaths.AddRange(
 			new string[] {

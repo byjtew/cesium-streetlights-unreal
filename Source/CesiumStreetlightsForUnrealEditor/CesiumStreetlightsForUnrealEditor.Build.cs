@@ -7,6 +7,9 @@ public class CesiumStreetlightsForUnrealEditor : ModuleRules
     {
         PCHUsage = ModuleRules.PCHUsageMode.UseExplicitOrSharedPCHs;
 
+        // The headers of Cesium use exceptions
+        bEnableExceptions = true;
+
         PublicDependencyModuleNames.AddRange(
             new string[]
             {

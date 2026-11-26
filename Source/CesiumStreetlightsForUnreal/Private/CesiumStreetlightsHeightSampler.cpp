@@ -88,3 +88,14 @@ void UCesiumStreetlightsTilesetHeightSampler::SampleHeights_Implementation(const
 		)
 	);
 }
+
+void UCesiumStreetlightsConstantHeightSampler::SampleHeights_Implementation(const TArray<FVector2D>& LongitudeLatitude)
+{
+	TArray<FVector> sampled;
+	sampled.Reserve(LongitudeLatitude.Num());
+	for (const FVector2D& position : LongitudeLatitude)
+	{
+		sampled.Emplace(position.X, position.Y, Height);
+	}
+	FinishSampling(sampled);
+}

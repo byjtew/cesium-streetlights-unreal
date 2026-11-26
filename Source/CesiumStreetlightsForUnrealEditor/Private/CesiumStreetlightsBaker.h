@@ -22,6 +22,11 @@ namespace cesium_streetlights_baker
 	 * Fills the baked data asset of the options, cancelling the bake in progress, if any.
 	 */
 	void Bake(const UCesiumStreetlightsBakeOptions& options);
+
+	/**
+	 * @return what keeps the options from being baked, or nothing if they can be
+	 */
+	FString GetBakeProblem(const UCesiumStreetlightsBakeOptions& options);
 	void Cancel();
 	bool IsBaking();
 

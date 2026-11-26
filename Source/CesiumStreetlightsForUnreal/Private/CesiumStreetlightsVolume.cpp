@@ -9,6 +9,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "DrawDebugHelpers.h"
+#include "Engine/Engine.h"
 #include "Engine/SceneCapture2D.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -36,6 +37,49 @@ ACesiumStreetlightsVolume::ACesiumStreetlightsVolume()
 
 	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> default_streetlights_system(TEXT("/CesiumStreetlightsForUnreal/Core/N_LightsEmitter.N_LightsEmitter"));
 	StreetlightsSystem = default_streetlights_system.Object;
+}
+
+void ACesiumStreetlightsVolume::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (not BakedData)
+	{
+		return;
+	}
+
+	// Streetlights are baked a spacing apart: with a larger diameter, their lights overlap
+	const UCesiumStreetlightsStyle* style   = Style ? Style.Get() : GetDefault<UCesiumStreetlightsStyle>();
+	const double                    spacing = BakedData->BakingSettings.Spacing;
+	TArray<FString>                 overlapping_road_classes;
+	for (const FName& road_class : BakedData->RoadClasses)
+	{
+		const double attenuation_radius = style->GetStyle(road_class).AttenuationRadius;
+		if (2 * attenuation_radius > spacing)
+		{
+			overlapping_road_classes.Add(FString::Printf(TEXT("%s (%.0f m)"), *road_class.ToString(), attenuation_radius));
+		}
+	}
+	if (overlapping_road_classes.IsEmpty())
+	{
+		return;
+	}
+
+	const FString warning = FString::Printf(
+		TEXT("%s: streetlights overlap. %s was baked with a spacing of %.0f m, so an attenuation radius above %.0f m overlaps the next streetlight. %s goes beyond for: %s"),
+		*GetName(),
+		*BakedData->GetName(),
+		spacing,
+		spacing / 2,
+		Style ? *Style->GetName() : TEXT("The default style"),
+		*FString::Join(overlapping_road_classes, TEXT(", "))
+	);
+	UE_LOG(LogCesiumStreetlights, Warning, TEXT("%s"), *warning);
+	if (GEngine)
+	{
+		constexpr float seconds_on_screen = 15.0f;
+		GEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID()), seconds_on_screen, FColor::Yellow, warning);
+	}
 }
 
 void ACesiumStreetlightsVolume::Tick(float DeltaSeconds)

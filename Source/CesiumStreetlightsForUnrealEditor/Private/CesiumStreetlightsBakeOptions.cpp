@@ -44,14 +44,66 @@ namespace
 		}
 		return true;
 	}
+
+	/**
+	 * @param out_bounds [longitude, latitude] (in degrees)
+	 * @return false, with the reason in out_error, if the text is not west,south,east,north in degrees
+	 */
+	bool ReadBoundingBox(const FString& text, FBox2D& out_bounds, FString& out_error)
+	{
+		TArray<FString> values;
+		text.ParseIntoArray(values, TEXT(","));
+		if (values.Num() != 4)
+		{
+			out_error = TEXT("Four numbers separated by commas are expected: west,south,east,north");
+			return false;
+		}
+
+		double numbers[4];
+		for (int32 i = 0; i < 4; ++i)
+		{
+			values[i].TrimStartAndEndInline();
+			if (not values[i].IsNumeric())
+			{
+				out_error = FString::Printf(TEXT("'%s' is not a number"), *values[i]);
+				return false;
+			}
+			numbers[i] = FCString::Atod(*values[i]);
+		}
+
+		const double west = numbers[0], south = numbers[1], east = numbers[2], north = numbers[3];
+		if (FMath::Abs(west) > 180.0 || FMath::Abs(east) > 180.0 || FMath::Abs(south) > 90.0 || FMath::Abs(north) > 90.0)
+		{
+			out_error = TEXT("Not degrees of longitude and latitude (WGS 84): longitudes go from -180 to 180 and latitudes from -90 to 90");
+			return false;
+		}
+		if (west >= east || south >= north)
+		{
+			out_error = TEXT("The order is west,south,east,north: the west must be below the east and the south below the north");
+			return false;
+		}
+
+		out_bounds = FBox2D(FVector2D(west, south), FVector2D(east, north));
+		return true;
+	}
 }
 
-void UCesiumStreetlightsBakeOptions::UpdateMapUrlLocation()
+void UCesiumStreetlightsBakeOptions::UpdateAreaFeedback()
 {
 	FVector2D location;
 	if (ReadMapUrl(MapUrl, location, MapUrlLocation))
 	{
 		MapUrlLocation = FString::Printf(TEXT("Latitude %.5f, longitude %.5f"), location.Y, location.X);
+	}
+
+	FBox2D bounds;
+	if (ReadBoundingBox(BoundingBox, bounds, BoundingBoxBounds))
+	{
+		const FVector2D size = bounds.GetSize() / cesium_streetlights_baker::DegreesPerMeter(bounds.GetCenter().Y) / 1000.0;
+		BoundingBoxBounds     = FString::Printf(
+			TEXT("Longitude %.5f to %.5f, latitude %.5f to %.5f (%.1f km by %.1f km)"),
+			bounds.Min.X, bounds.Max.X, bounds.Min.Y, bounds.Max.Y, size.X, size.Y
+		);
 	}
 }
 
@@ -59,19 +111,18 @@ void UCesiumStreetlightsBakeOptions::PostEditChangeProperty(FPropertyChangedEven
 {
 	Super::PostEditChangeProperty(PropertyChangedEvent);
 
-	UpdateMapUrlLocation();
+	UpdateAreaFeedback();
 }
 
 bool UCesiumStreetlightsBakeOptions::GetArea(FVector2D& out_origin, FBox2D& out_bounds, double& out_radius, FString& out_error) const
 {
 	if (AreaType == ECesiumStreetlightsBakeArea::BoundingBox)
 	{
-		if (West >= East || South >= North)
+		if (not ReadBoundingBox(BoundingBox, out_bounds, out_error))
 		{
-			out_error = TEXT("The bounding box of the area needs its West below its East and its South below its North");
+			out_error = TEXT("Bounding box of the area: ") + out_error;
 			return false;
 		}
-		out_bounds = FBox2D(FVector2D(West, South), FVector2D(East, North));
 		out_origin = out_bounds.GetCenter();
 		out_radius = TNumericLimits<double>::Max();
 		return true;

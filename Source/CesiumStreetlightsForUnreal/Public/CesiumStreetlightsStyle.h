@@ -24,14 +24,14 @@ public:
 	UPROPERTY(
 		EditAnywhere, BlueprintReadWrite,
 		Category = "Cesium Streetlights",
-		meta=(ToolTip="Look of the streetlights of every road class that has no look of its own.")
+		meta=(ToolTip="Look of any road class not listed below.")
 	)
 	FStreetlightStyleConfiguration Default;
 
 	UPROPERTY(
 		EditAnywhere, BlueprintReadWrite,
 		Category = "Cesium Streetlights",
-		meta=(ToolTip="Look of the streetlights of specific road classes (Overture `class` values, which mirror OSM `highway` values).")
+		meta=(ToolTip="A look of its own for a road class, such as motorway or footway.")
 	)
 	TMap<FName, FStreetlightStyleConfiguration> RoadClasses;
 };

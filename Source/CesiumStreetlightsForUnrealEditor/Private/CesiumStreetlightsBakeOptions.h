@@ -12,9 +12,9 @@ class UCesiumStreetlightsHeightSampler;
 UENUM()
 enum class ECesiumStreetlightsBakeArea : uint8
 {
-	Coordinates UMETA(ToolTip="A radius around a longitude and a latitude."),
-	MapUrl UMETA(DisplayName="Overture or OpenStreetMap URL", ToolTip="A radius around the location of a link copied from the Overture Maps Explorer (explore.overturemaps.org) or from OpenStreetMap (openstreetmap.org)."),
-	BoundingBox UMETA(ToolTip="Everything between two longitudes and two latitudes.")
+	Coordinates UMETA(ToolTip="A circle around a longitude and latitude."),
+	MapUrl UMETA(DisplayName="Overture or OpenStreetMap URL", ToolTip="A circle around the place a map link points to."),
+	BoundingBox UMETA(DisplayName="CSV Bounding Box", ToolTip="A west,south,east,north rectangle in degrees.")
 };
 
 /**
@@ -29,41 +29,36 @@ class UCesiumStreetlightsBakeOptions : public UObject
 public:
 	UCesiumStreetlightsBakeOptions();
 
-	UPROPERTY(Config, EditAnywhere, Category="Output", meta=(ToolTip="Asset filled by the bake, to assign to the CesiumStreetlightsVolume of any level. Left empty, baking creates one next to the level."))
+	UPROPERTY(Config, EditAnywhere, Category="Output", meta=(DisplayName="Data to Overwrite", ToolTip="Asset the bake replaces. Leave empty to create a new one next to the level."))
 	TSoftObjectPtr<UCesiumStreetlightsBakedData> BakedData;
 
-	UPROPERTY(Config, EditAnywhere, Category="Area", meta=(ToolTip="How the baked area is given."))
+	UPROPERTY(Config, EditAnywhere, Category="Area", meta=(ToolTip="How to describe the area to bake."))
 	ECesiumStreetlightsBakeArea AreaType = ECesiumStreetlightsBakeArea::Coordinates;
 
-	UPROPERTY(Config, EditAnywhere, Category="Area", meta=(ToolTip="Center of the baked area.", EditCondition="AreaType == ECesiumStreetlightsBakeArea::Coordinates", EditConditionHides, ClampMin="-180.0", ClampMax="180.0", Units="deg"))
+	UPROPERTY(Config, EditAnywhere, Category="Area", meta=(ToolTip="Center of the area.", EditCondition="AreaType == ECesiumStreetlightsBakeArea::Coordinates", EditConditionHides, ClampMin="-180.0", ClampMax="180.0", Units="deg"))
 	double Longitude = 0.0;
 
-	UPROPERTY(Config, EditAnywhere, Category="Area", meta=(ToolTip="Center of the baked area.", EditCondition="AreaType == ECesiumStreetlightsBakeArea::Coordinates", EditConditionHides, ClampMin="-90.0", ClampMax="90.0", Units="deg"))
+	UPROPERTY(Config, EditAnywhere, Category="Area", meta=(ToolTip="Center of the area.", EditCondition="AreaType == ECesiumStreetlightsBakeArea::Coordinates", EditConditionHides, ClampMin="-90.0", ClampMax="90.0", Units="deg"))
 	double Latitude = 0.0;
 
-	UPROPERTY(Config, EditAnywhere, Category="Area", meta=(DisplayName="URL", ToolTip="Link to a location copied from the address bar of the Overture Maps Explorer (explore.overturemaps.org) or of OpenStreetMap (openstreetmap.org). It becomes the center of the baked area.", EditCondition="AreaType == ECesiumStreetlightsBakeArea::MapUrl", EditConditionHides))
+	UPROPERTY(Config, EditAnywhere, Category="Area", meta=(DisplayName="URL", ToolTip="Paste a link from explore.overturemaps.org or openstreetmap.org. It becomes the center.", EditCondition="AreaType == ECesiumStreetlightsBakeArea::MapUrl", EditConditionHides))
 	FString MapUrl;
 
-	UPROPERTY(VisibleAnywhere, Transient, Category="Area", meta=(DisplayName="Location of the URL", ToolTip="Latitude and longitude read from the URL, or what is wrong with it.", EditCondition="AreaType == ECesiumStreetlightsBakeArea::MapUrl", EditConditionHides))
+	UPROPERTY(VisibleAnywhere, Transient, Category="Area", meta=(DisplayName="Location of the URL", ToolTip="Where the link points, or why it was not understood.", EditCondition="AreaType == ECesiumStreetlightsBakeArea::MapUrl", EditConditionHides))
 	FString MapUrlLocation;
 
-	void UpdateMapUrlLocation();
+	/** Refreshes what tells how the URL and the bounding box are understood. */
+	void UpdateAreaFeedback();
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& PropertyChangedEvent) override;
 
-	UPROPERTY(Config, EditAnywhere, Category="Area", meta=(ToolTip="Streetlights are placed within this distance of the center.", EditCondition="AreaType != ECesiumStreetlightsBakeArea::BoundingBox", EditConditionHides, ClampMin="0.0", UIMin="0.0", Units="m"))
+	UPROPERTY(Config, EditAnywhere, Category="Area", meta=(ToolTip="How far from the center streetlights are placed.", EditCondition="AreaType != ECesiumStreetlightsBakeArea::BoundingBox", EditConditionHides, ClampMin="0.0", UIMin="0.0", Units="m"))
 	double Radius = 500.0;
 
-	UPROPERTY(Config, EditAnywhere, Category="Area", meta=(EditCondition="AreaType == ECesiumStreetlightsBakeArea::BoundingBox", EditConditionHides, ClampMin="-180.0", ClampMax="180.0", Units="deg"))
-	double West = 0.0;
+	UPROPERTY(Config, EditAnywhere, Category="Area", meta=(DisplayName="CSV Bounding Box", ToolTip="west,south,east,north in degrees (WGS 84), as the CSV of boundingbox.klokantech.com. Example: -105.12,39.60,-104.85,39.82", EditCondition="AreaType == ECesiumStreetlightsBakeArea::BoundingBox", EditConditionHides))
+	FString BoundingBox;
 
-	UPROPERTY(Config, EditAnywhere, Category="Area", meta=(EditCondition="AreaType == ECesiumStreetlightsBakeArea::BoundingBox", EditConditionHides, ClampMin="-90.0", ClampMax="90.0", Units="deg"))
-	double South = 0.0;
-
-	UPROPERTY(Config, EditAnywhere, Category="Area", meta=(EditCondition="AreaType == ECesiumStreetlightsBakeArea::BoundingBox", EditConditionHides, ClampMin="-180.0", ClampMax="180.0", Units="deg"))
-	double East = 0.0;
-
-	UPROPERTY(Config, EditAnywhere, Category="Area", meta=(EditCondition="AreaType == ECesiumStreetlightsBakeArea::BoundingBox", EditConditionHides, ClampMin="-90.0", ClampMax="90.0", Units="deg"))
-	double North = 0.0;
+	UPROPERTY(VisibleAnywhere, Transient, Category="Area", meta=(DisplayName="Bounds of the Bounding Box", ToolTip="The box as understood, or why it was not.", EditCondition="AreaType == ECesiumStreetlightsBakeArea::BoundingBox", EditConditionHides))
+	FString BoundingBoxBounds;
 
 	/**
 	 * @param out_origin [longitude, latitude] (in degrees) of the center of the area

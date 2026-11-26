@@ -54,16 +54,36 @@ public:
 	UPROPERTY(
 		EditAnywhere, BlueprintReadWrite,
 		Category = "Cesium Streetlights",
-		meta=(ToolTip="The Cesium tileset actor that will be sampled to obtain correct altitudes.")
+		meta=(ToolTip="Tileset to read ground heights from.")
 	)
 	TSoftObjectPtr<class ACesium3DTileset> Tileset;
 
 	UPROPERTY(
 		EditAnywhere, BlueprintReadWrite,
 		Category = "Cesium Streetlights",
-		meta=(ToolTip="Tiles the tileset may load at once while sampling, when higher than what the tileset is set to. Too many at once and the tile server refuses connections: the streetlights whose tile failed to load are then left out.", ClampMin="1", UIMin="1")
+		meta=(ToolTip="Tiles loaded at once while baking. Higher is faster, but a weak connection may drop some.", ClampMin="1", UIMin="1")
 	)
 	int32 SimultaneousTileLoads = 100;
+
+protected:
+	virtual void SampleHeights_Implementation(const TArray<FVector2D>& LongitudeLatitude) override;
+};
+
+/**
+ * Puts the ground at the same height everywhere. Instant and needs no terrain: enough for flat areas.
+ */
+UCLASS(DisplayName = "Constant Height")
+class CESIUMSTREETLIGHTSFORUNREAL_API UCesiumStreetlightsConstantHeightSampler : public UCesiumStreetlightsHeightSampler
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY(
+		EditAnywhere, BlueprintReadWrite,
+		Category = "Cesium Streetlights",
+		meta=(ToolTip="Ground height, as Cesium shows it for a location (not altitude above sea level).", Units="m")
+	)
+	double Height = 0.0;
 
 protected:
 	virtual void SampleHeights_Implementation(const TArray<FVector2D>& LongitudeLatitude) override;

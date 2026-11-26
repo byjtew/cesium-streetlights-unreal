@@ -10,7 +10,7 @@ struct CESIUMSTREETLIGHTSFORUNREAL_API FCesiumStreetlightsBakingSettings
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cesium Streetlights", meta=(ToolTip="Road classes (Overture `class` values, which mirror OSM `highway` values) and whether they receive streetlights. A class that is not listed receives none."))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cesium Streetlights", meta=(ToolTip="Tick the road classes that get streetlights. Unlisted classes get none."))
 	TMap<FName, bool> RoadClasses = {
 		{TEXT("motorway"), true},
 		{TEXT("motorway_link"), true},
@@ -35,10 +35,10 @@ struct CESIUMSTREETLIGHTSFORUNREAL_API FCesiumStreetlightsBakingSettings
 		{TEXT("bridleway"), false},
 	};
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cesium Streetlights", meta=(ToolTip="Minimum distance between two streetlights. Twice the attenuation radius of the style keeps their lights from overlapping.", ClampMin="1.0", UIMin="1.0", Units="m"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cesium Streetlights", meta=(ToolTip="Distance between streetlights. Keep it at twice the attenuation radius or more to avoid overlaps.", ClampMin="1.0", UIMin="1.0", Units="m"))
 	double Spacing = 85.0;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cesium Streetlights", meta=(ToolTip="Streetlights are grouped in square cells of this size. A cell only costs something while a view can see it.", ClampMin="50.0", UIMin="50.0", Units="m"))
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cesium Streetlights", meta=(ToolTip="Size of the cells streetlights are grouped in. Cells out of view cost nothing.", ClampMin="50.0", UIMin="50.0", Units="m"))
 	double CellSize = 500.0;
 };
 

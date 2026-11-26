@@ -45,6 +45,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cesium Streetlights")
 	bool CastShadows = false;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cesium Streetlights", meta=(ToolTip="Draw a glow sprite on each streetlight, in addition to the light itself."))
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Cesium Streetlights", meta=(ToolTip="Also draw a glow on each streetlight."))
 	bool ShowSprite = false;
 };
