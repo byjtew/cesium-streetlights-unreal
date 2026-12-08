@@ -7,6 +7,9 @@ public class CesiumStreetlightsForUnreal : ModuleRules
 	public CesiumStreetlightsForUnreal(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = ModuleRules.PCHUsageMode.UseExplicitOrSharedPCHs;
+
+		// The headers of Cesium use exceptions
+		bEnableExceptions = true;
 		
 		PublicIncludePaths.AddRange(
 			new string[] {
@@ -39,12 +42,24 @@ public class CesiumStreetlightsForUnreal : ModuleRules
 				"Engine",
 				"Slate",
 				"SlateCore",
-				"Geodesk"
+				"Niagara",
+				"DeveloperSettings"
 				// ... add private dependencies that you statically link with here ...	
 			}
 			);
 		
 		
+		// Headers of Cesium include Windows.h, whose min and max macros break the engine headers included after them
+		if (Target.Platform == UnrealTargetPlatform.Win64)
+		{
+			PrivateDefinitions.Add("NOMINMAX");
+		}
+
+		if (Target.bBuildEditor)
+		{
+			PrivateDependencyModuleNames.Add("UnrealEd");
+		}
+
 		DynamicallyLoadedModuleNames.AddRange(
 			new string[]
 			{

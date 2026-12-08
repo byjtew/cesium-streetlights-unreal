@@ -26,6 +26,7 @@
 *.a
 *.lib
 !**/ThirdParty/**/*.lib
+!**/ThirdParty/**/*.a
 
 # Executables
 *.exe
@@ -109,3 +110,6 @@ _vcpkg/
 *.osm.pbf
 *.shp
 *.gol
+
+# Rust build output
+Source/ThirdParty/CesiumStreetlightsOverture/target/

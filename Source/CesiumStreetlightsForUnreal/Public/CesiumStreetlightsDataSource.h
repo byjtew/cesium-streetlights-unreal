@@ -1,60 +1,48 @@
 ﻿#pragma once
 
 #include "CoreMinimal.h"
-#include "StreetlightStyleConfiguration.h"
+#include "UObject/Object.h"
 #include "CesiumStreetlightsDataSource.generated.h"
 
 
 USTRUCT(BlueprintType)
-struct FCesiumStreetlightsRequestConfiguration
+struct CESIUMSTREETLIGHTSFORUNREAL_API FCesiumStreetlightsRoad
 {
 	GENERATED_BODY()
 
 	/**
-	 *	[
-	 *		[ "highway", ["motorway", "residential", ...] ],
-	 *		...
-	 *	]
+	 * Overture `class` vocabulary, which mirrors OSM `highway` values (motorway, residential, ...)
 	 */
-	TArray<FTagValuesArray> OsmTags;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cesium Streetlights")
+	FName Class;
 
 	/**
-	 * The origin point [longitude,latitude] (in degrees)
+	 * Polyline vertices as [longitude, latitude] (in degrees)
 	 */
-	FVector2d Origin;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cesium Streetlights")
+	TArray<FVector2D> LongitudeLatitude;
 
 	/**
-	 * The radius (in meters) of the area.
+	 * Roads in a tunnel receive no streetlight
 	 */
-	double Radius;
-};
-
-USTRUCT(BlueprintType)
-struct FCesiumStreetlightsRequestResult
-{
-	GENERATED_BODY()
-
-	/**
-	 * Array of geo-locations of streetlights [longitude, latitude, height in meters]
-	 */
-	TArray<FVector> Geolocations;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cesium Streetlights")
+	bool IsTunnel = false;
 };
 
 /**
- *
+ * Provides the roads along which streetlights are placed. Only queried while baking in the editor.
+ * Subclass in C++ or Blueprint to read another format.
  */
-UCLASS(Abstract, Hidden)
-class CESIUMSTREETLIGHTSFORUNREAL_API UCesiumStreetlightsDataSource : public UActorComponent
+UCLASS(Abstract, Blueprintable, EditInlineNew, DefaultToInstanced, CollapseCategories)
+class CESIUMSTREETLIGHTSFORUNREAL_API UCesiumStreetlightsDataSource : public UObject
 {
 	GENERATED_BODY()
 
 public:
-	// UFUNCTION(BlueprintCallable)
-	void AsyncRequest(ENamedThreads::Type thread_name, FCesiumStreetlightsRequestConfiguration configuration, TFunction<void(FCesiumStreetlightsRequestResult&&)> on_results);
-
-	// UFUNCTION(BlueprintCallable)
-	void Request(FCesiumStreetlightsRequestConfiguration configuration, TFunction<void(FCesiumStreetlightsRequestResult&&)> on_results);
-
-protected:
-	virtual void RequestInternal(FCesiumStreetlightsRequestConfiguration configuration, TFunction<void(FCesiumStreetlightsRequestResult&&)> on_results);;
+	/**
+	 * @param LongitudeLatitudeBounds area of interest (in degrees); roads outside of it may be omitted
+	 * @return false if the source could not be read
+	 */
+	UFUNCTION(BlueprintNativeEvent, Category = "Cesium Streetlights")
+	bool ReadRoads(const FBox2D& LongitudeLatitudeBounds, TArray<FCesiumStreetlightsRoad>& OutRoads);
 };
