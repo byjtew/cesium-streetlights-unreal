@@ -21,7 +21,7 @@ enum class ECesiumStreetlightsBakeArea : uint8
  * What the streetlights baker bakes, where and into which asset. Remembered between editor sessions, apart from
  * the data source and the height sampler.
  */
-UCLASS(Config=EditorPerProjectUserSettings)
+UCLASS(BlueprintType, Config=EditorPerProjectUserSettings)
 class UCesiumStreetlightsBakeOptions : public UObject
 {
 	GENERATED_BODY()
