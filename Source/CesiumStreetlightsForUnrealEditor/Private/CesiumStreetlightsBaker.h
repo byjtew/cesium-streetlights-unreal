@@ -31,6 +31,12 @@ namespace cesium_streetlights_baker
 	bool IsBaking();
 
 	/**
+	 * @return how the last bake ended, empty before the first one and while one is in progress
+	 */
+	const FString& GetLastBakeResult();
+	bool           DidLastBakeSucceed();
+
+	/**
 	 * @return [longitude, latitude] (in degrees) covered by one meter at the given latitude
 	 */
 	FVector2D DegreesPerMeter(double latitude);

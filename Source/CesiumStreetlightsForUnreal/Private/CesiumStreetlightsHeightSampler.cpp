@@ -8,7 +8,13 @@ void UCesiumStreetlightsHeightSampler::Sample(const TArray<FVector2D>& Longitude
 {
 	OnSampled = MoveTemp(on_sampled);
 	FailureReason.Reset();
+	FailuresAreExpectedToPass = false;
 	SampleHeights(LongitudeLatitude);
+}
+
+void UCesiumStreetlightsHeightSampler::ExpectFailuresToPass()
+{
+	FailuresAreExpectedToPass = true;
 }
 
 void UCesiumStreetlightsHeightSampler::FinishSampling(const TArray<FVector>& LongitudeLatitudeHeight)
@@ -57,26 +63,47 @@ void UCesiumStreetlightsTilesetHeightSampler::SampleHeights_Implementation(const
 		positions,
 		FCesiumSampleHeightMostDetailedCallback::CreateWeakLambda(
 			this,
-			[this, tileset_simultaneous_tile_loads](ACesium3DTileset* sampled_tileset, const TArray<FCesiumSampleHeightResult>& results, const TArray<FString>& warnings)
+			[this, tileset_simultaneous_tile_loads, LongitudeLatitude](ACesium3DTileset* sampled_tileset, const TArray<FCesiumSampleHeightResult>& results, const TArray<FString>& warnings)
 			{
 				if (sampled_tileset)
 				{
 					sampled_tileset->MaximumSimultaneousTileLoads = tileset_simultaneous_tile_loads;
 				}
 
+				// Cesium warns once per tile that failed to load, and of nothing else
+				TMap<FString, int32> warning_counts;
 				for (const FString& warning : warnings)
 				{
-					UE_LOG(LogCesiumStreetlights, Warning, TEXT("Height sampling: %s"), *warning);
+					++warning_counts.FindOrAdd(warning);
+				}
+				for (const TPair<FString, int32>& warning : warning_counts)
+				{
+					UE_LOG(LogCesiumStreetlights, Warning, TEXT("Height sampling: %s (%d times)"), *warning.Key, warning.Value);
+				}
+				if (not warnings.IsEmpty())
+				{
+					ExpectFailuresToPass();
 				}
 
 				TArray<FVector> sampled;
 				sampled.Reserve(results.Num());
-				for (const FCesiumSampleHeightResult& result : results)
+				// Results come in the order of the positions. Theirs went through radians, which does not give back the same degrees.
+				for (int32 i = 0; i < results.Num() && i < LongitudeLatitude.Num(); ++i)
 				{
-					if (result.SampleSuccess)
+					if (results[i].SampleSuccess)
 					{
-						sampled.Add(result.LongitudeLatitudeHeight);
+						sampled.Emplace(LongitudeLatitude[i].X, LongitudeLatitude[i].Y, results[i].LongitudeLatitudeHeight.Z);
 					}
+				}
+				if (sampled.Num() < LongitudeLatitude.Num())
+				{
+					UE_LOG(
+						LogCesiumStreetlights,
+						Warning,
+						TEXT("Height sampling: %d of %d positions got no height. Either tiles of the tileset failed to load, which LogCesium and LogHttp then report, or it has no surface there"),
+						LongitudeLatitude.Num() - sampled.Num(),
+						LongitudeLatitude.Num()
+					);
 				}
 				if (sampled.IsEmpty() && not warnings.IsEmpty())
 				{

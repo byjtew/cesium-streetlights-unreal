@@ -31,7 +31,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Cesium Streetlights")
 	void FailSampling(const FString& Reason);
 
+	/**
+	 * To call before FinishSampling or FailSampling when positions were left out for a reason that may pass,
+	 * such as a server that limits its requests. The baker then asks for them again, later.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Cesium Streetlights")
+	void ExpectFailuresToPass();
+
 	const FString& GetFailureReason() const { return FailureReason; }
+	bool           AreFailuresExpectedToPass() const { return FailuresAreExpectedToPass; }
 
 protected:
 	/**
@@ -43,6 +51,7 @@ protected:
 private:
 	TFunction<void(const TArray<FVector>&)> OnSampled;
 	FString                                 FailureReason;
+	bool                                    FailuresAreExpectedToPass = false;
 };
 
 UCLASS(DisplayName = "Cesium Tileset")

@@ -62,6 +62,9 @@ namespace
 
 	TSharedPtr<FBakeJob> ActiveJob;
 
+	FString LastBakeResult;
+	bool    LastBakeSucceeded = false;
+
 	/**
 	 * Adds, under the way the area is given, links to where to get it from.
 	 */
@@ -139,6 +142,8 @@ namespace
 	void FinishBake(const TSharedRef<FBakeJob>& job, const FString& message, SNotificationItem::ECompletionState state)
 	{
 		UE_LOG(LogCesiumStreetlights, Log, TEXT("%s"), *message);
+		LastBakeResult    = message;
+		LastBakeSucceeded = state == SNotificationItem::CS_Success;
 		if (job->Notification)
 		{
 			job->Notification->SetText(FText::FromString(message));
@@ -181,6 +186,86 @@ namespace
 		}
 	}
 
+	void SampleNextBatch(const TSharedRef<FBakeJob>& job);
+
+	/**
+	 * Samples the heights of a batch. The streetlights the height sampler leaves out for a reason it expects
+	 * to pass are sampled again after a delay, longer at each attempt.
+	 */
+	void SampleBatch(const TSharedRef<FBakeJob>& job, TMap<FVector2D, FName> batch_road_classes, int32 attempt)
+	{
+		UCesiumStreetlightsHeightSampler* height_sampler = job->HeightSampler.Get();
+		if (job->IsCancelled || not height_sampler)
+		{
+			SampleNextBatch(job);
+			return;
+		}
+
+		TArray<FVector2D> batch;
+		batch_road_classes.GenerateKeyArray(batch);
+		height_sampler->Sample(
+			batch,
+			[job, batch_road_classes = MoveTemp(batch_road_classes), attempt](const TArray<FVector>& sampled) mutable
+			{
+				const UCesiumStreetlightsHeightSampler* sampler = job->HeightSampler.Get();
+				if (sampler && not sampler->GetFailureReason().IsEmpty())
+				{
+					job->FailureReason = sampler->GetFailureReason();
+				}
+				if (job->IsCancelled)
+				{
+					SampleNextBatch(job);
+					return;
+				}
+
+				AddSampledStreetlights(*job, batch_road_classes, sampled);
+				for (const FVector& ground : sampled)
+				{
+					batch_road_classes.Remove(FVector2D(ground.X, ground.Y));
+				}
+
+				constexpr int32 max_attempts = 8;
+				if (batch_road_classes.IsEmpty() || not sampler || not sampler->AreFailuresExpectedToPass() || attempt >= max_attempts)
+				{
+					SampleNextBatch(job);
+					return;
+				}
+
+				constexpr double first_delay_seconds = 10.0;
+				constexpr double max_delay_seconds   = 300.0;
+				const double     delay_seconds       = FMath::Min(first_delay_seconds * (1 << (attempt - 1)), max_delay_seconds);
+				const FString    message             = FString::Printf(
+					TEXT("Height sampling failed for %d streetlights: trying again in %.0f seconds (attempt %d of %d)"),
+					batch_road_classes.Num(),
+					delay_seconds,
+					attempt + 1,
+					max_attempts
+				);
+				UE_LOG(LogCesiumStreetlights, Warning, TEXT("%s"), *message);
+				if (job->Notification)
+				{
+					job->Notification->SetText(FText::FromString(message));
+				}
+
+				// Polled, so that cancelling does not wait for the delay
+				constexpr float poll_seconds  = 1.0f;
+				const double    retry_seconds = FPlatformTime::Seconds() + delay_seconds;
+				FTSTicker::GetCoreTicker().AddTicker(
+					FTickerDelegate::CreateLambda([job, batch_road_classes = MoveTemp(batch_road_classes), attempt, retry_seconds](float) mutable
+					{
+						if (not job->IsCancelled && FPlatformTime::Seconds() < retry_seconds)
+						{
+							return true;
+						}
+						SampleBatch(job, MoveTemp(batch_road_classes), attempt + 1);
+						return false;
+					}),
+					poll_seconds
+				);
+			}
+		);
+	}
+
 	void SampleNextBatch(const TSharedRef<FBakeJob>& job)
 	{
 		UCesiumStreetlightsHeightSampler* height_sampler = job->HeightSampler.Get();
@@ -199,7 +284,7 @@ namespace
 					job,
 					FString::Printf(
 						TEXT("No streetlight baked: %s"),
-						job->FailureReason.IsEmpty() ? *FString::Printf(TEXT("the Height Sampler found no ground under any of the %d streetlights placed"), streetlights_count) : *job->FailureReason
+						job->FailureReason.IsEmpty() ? *FString::Printf(TEXT("the Height Sampler gave no height for any of the %d streetlights placed, see the log"), streetlights_count) : *job->FailureReason
 					),
 					SNotificationItem::CS_Fail
 				);
@@ -208,7 +293,7 @@ namespace
 
 			const int32   baked_count = job->BakedData->StreetlightOffsets.Num();
 			const FString left_out    = baked_count < streetlights_count
-				? FString::Printf(TEXT(". %d were left out: the Height Sampler found no ground under them"), streetlights_count - baked_count)
+				? FString::Printf(TEXT(". %d were left out: the Height Sampler gave them no height, see the log"), streetlights_count - baked_count)
 				: FString();
 			FinishBake(
 				job,
@@ -220,11 +305,10 @@ namespace
 
 		constexpr int32 batch_size = 1000;
 		const int32     count      = FMath::Min(batch_size, streetlights_count - job->NextStreetlight);
-		const TArray<FVector2D> batch(job->Streetlights.LongitudeLatitude.GetData() + job->NextStreetlight, count);
-		TMap<FVector2D, FName>  batch_road_classes;
+		TMap<FVector2D, FName> batch_road_classes;
 		for (int32 i = 0; i < count; ++i)
 		{
-			batch_road_classes.Add(batch[i], job->Streetlights.RoadClasses[job->NextStreetlight + i]);
+			batch_road_classes.Add(job->Streetlights.LongitudeLatitude[job->NextStreetlight + i], job->Streetlights.RoadClasses[job->NextStreetlight + i]);
 		}
 		job->NextStreetlight += count;
 
@@ -237,21 +321,7 @@ namespace
 			)));
 		}
 
-		height_sampler->Sample(
-			batch,
-			[job, batch_road_classes = MoveTemp(batch_road_classes)](const TArray<FVector>& sampled)
-			{
-				if (const UCesiumStreetlightsHeightSampler* sampler = job->HeightSampler.Get(); sampler && not sampler->GetFailureReason().IsEmpty())
-				{
-					job->FailureReason = sampler->GetFailureReason();
-				}
-				if (not job->IsCancelled)
-				{
-					AddSampledStreetlights(*job, batch_road_classes, sampled);
-				}
-				SampleNextBatch(job);
-			}
-		);
+		SampleBatch(job, MoveTemp(batch_road_classes), 1);
 	}
 }
 
@@ -343,6 +413,16 @@ bool cesium_streetlights_baker::IsBaking()
 	return ActiveJob.IsValid();
 }
 
+const FString& cesium_streetlights_baker::GetLastBakeResult()
+{
+	return LastBakeResult;
+}
+
+bool cesium_streetlights_baker::DidLastBakeSucceed()
+{
+	return LastBakeSucceeded;
+}
+
 void cesium_streetlights_baker::Cancel()
 {
 	if (ActiveJob)
@@ -386,9 +466,14 @@ FString cesium_streetlights_baker::GetBakeProblem(const UCesiumStreetlightsBakeO
 
 void cesium_streetlights_baker::Bake(const UCesiumStreetlightsBakeOptions& options)
 {
+	LastBakeResult.Reset();
+	LastBakeSucceeded = false;
+
 	auto warn = [](const TCHAR* message)
 	{
 		UE_LOG(LogCesiumStreetlights, Warning, TEXT("%s"), message);
+		LastBakeResult    = message;
+		LastBakeSucceeded = false;
 
 		FNotificationInfo notification_info{FText::FromString(message)};
 		notification_info.ExpireDuration = 6.0f;
