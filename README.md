@@ -38,6 +38,15 @@ You can simply download the latest release and copy the `CesiumStreetlightsForUn
 
 [Cesium for Unreal](https://github.com/CesiumGS/cesium-unreal) must be installed: this plugin does not load without it.
 
+Releases are precompiled for Unreal Engine 5.8, no C++ build is required:
+
+| Platform | Editor | Packaged game |
+|----------|--------|---------------|
+| Windows  | ✅     | ✅            |
+| Linux    | ❌     | ✅            |
+
+Linux games are packaged from a Windows editor. Opening the plugin in a Linux editor requires compiling it there.
+
 ## Installation from Fab
 
 > [!NOTE]
