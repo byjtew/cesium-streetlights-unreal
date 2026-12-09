@@ -56,7 +56,7 @@ public:
 	UPROPERTY(
 		EditAnywhere, BlueprintReadWrite,
 		Category="Cesium Streetlights",
-		meta=(ToolTip="Niagara system that draws the streetlights.")
+		meta=(ToolTip="Niagara system that draws the streetlights. Leave empty for the default one.")
 	)
 	TObjectPtr<UNiagaraSystem> StreetlightsSystem;
 

@@ -16,7 +16,6 @@
 #include "NiagaraComponent.h"
 #include "NiagaraDataInterfaceArrayFunctionLibrary.h"
 #include "NiagaraSystem.h"
-#include "UObject/ConstructorHelpers.h"
 #include "internal/CesiumExtensions.h"
 
 #if WITH_EDITOR
@@ -34,9 +33,6 @@ ACesiumStreetlightsVolume::ACesiumStreetlightsVolume()
 	PrimaryActorTick.bStartWithTickEnabled = true;
 
 	RootComponent = Root = CreateDefaultSubobject<USceneComponent>(TEXT("RootComponent"));
-
-	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> default_streetlights_system(TEXT("/CesiumStreetlightsForUnreal/Core/N_LightsEmitter.N_LightsEmitter"));
-	StreetlightsSystem = default_streetlights_system.Object;
 }
 
 void ACesiumStreetlightsVolume::BeginPlay()
@@ -288,7 +284,7 @@ void ACesiumStreetlightsVolume::UpdateStreetlightsRenderer()
 	StreetlightsBounds = FBox(ForceInit);
 
 	// Without baked streetlights there may be no georeference yet, and looking for the default one would spawn it
-	if (IsTemplate() || not StreetlightsSystem || not BakedData || BakedData->StreetlightOffsets.IsEmpty())
+	if (IsTemplate() || not BakedData || BakedData->StreetlightOffsets.IsEmpty())
 	{
 		return;
 	}
@@ -298,6 +294,16 @@ void ACesiumStreetlightsVolume::UpdateStreetlightsRenderer()
 	{
 		return;
 	}
+
+	// Not loaded by the constructor: the class default object may be built before the Niagara module is loaded
+	UNiagaraSystem* streetlights_system = StreetlightsSystem
+		? StreetlightsSystem.Get()
+		: LoadObject<UNiagaraSystem>(nullptr, TEXT("/CesiumStreetlightsForUnreal/Core/N_LightsEmitter.N_LightsEmitter"));
+	if (not streetlights_system)
+	{
+		return;
+	}
+
 	georeference->OnGeoreferenceUpdated.AddUniqueDynamic(this, &ACesiumStreetlightsVolume::UpdateStreetlightsRendererIfGeoreferenceMoved);
 	BuiltOrigin   = georeference->TransformEarthCenteredEarthFixedPositionToUnreal(BakedData->OriginEarthCenteredEarthFixed);
 	BuiltOriginUp = georeference->TransformEarthCenteredEarthFixedPositionToUnreal(BakedData->OriginEarthCenteredEarthFixed * 1.001);
@@ -343,7 +349,7 @@ void ACesiumStreetlightsVolume::UpdateStreetlightsRenderer()
 		UNiagaraComponent* renderer = NewObject<UNiagaraComponent>(this, NAME_None, RF_Transient);
 		renderer->SetAutoActivate(false);
 		renderer->SetWorldLocation(center);
-		renderer->SetAsset(StreetlightsSystem);
+		renderer->SetAsset(streetlights_system);
 		renderer->RegisterComponent();
 
 		const double attenuation_radius = cesium_ext::MetersToUnreal(road_class_style.AttenuationRadius, georeference);
