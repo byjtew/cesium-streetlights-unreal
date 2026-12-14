@@ -38,18 +38,23 @@ You can simply download the latest release and copy the `CesiumStreetlightsForUn
 
 [Cesium for Unreal](https://github.com/CesiumGS/cesium-unreal) must be installed: this plugin does not load without it.
 
-Releases are precompiled for Unreal Engine 5.8, no C++ build is required:
+Releases are precompiled, no C++ build is required. Each release has one archive per Unreal Engine version:
 
-| Platform | Editor | Packaged game |
-|----------|--------|---------------|
-| Windows  | ✅     | ✅            |
-| Linux    | ❌     | ✅            |
+| Unreal Engine | Windows editor | Windows game | Linux editor | Linux game |
+|---------------|----------------|--------------|--------------|------------|
+| 5.8           | ✅             | ✅           | ❌           | ✅         |
+| 5.9           | ✅             | ✅           | ❌           | ❌         |
 
 Linux games are packaged from a Windows editor. Opening the plugin in a Linux editor requires compiling it there.
 
 ### Unreal Engine 5.9
 
-The plugin compiles on Unreal Engine 5.9 without any change, but there is no precompiled release for it yet: Cesium for Unreal has no 5.9 release either, so both have to be compiled from source there.
+Cesium for Unreal has no release for Unreal Engine 5.9 yet, so on 5.9 it has to be compiled from source (v2.32.0), with two changes:
+
+- `"EngineVersion": "5.9.0"` in `CesiumForUnreal.uplugin`: the engine skips a plugin declared for another version.
+- `bValidateFormatStrings = false;` in `CesiumRuntime.Build.cs` and `CesiumEditor.Build.cs`: 5.9 rejects some of its log format strings at compile time.
+
+The 5.9 archive was built and tested against a Cesium for Unreal compiled that way.
 
 ## Installation from Fab
 
