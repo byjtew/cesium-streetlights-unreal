@@ -4,9 +4,9 @@ A plugin extension for the [Cesium for Unreal](https://github.com/CesiumGS/cesiu
 
 ![Picture of Zurich at night](Resources/ZurichAtNight.png)
 
-> [!CAUTION]  
-> This repository is in **early development** and is not ready **at all** for any production or development use yet.
-> Not working version is available on this GitHub repository for now.
+> [!WARNING]
+> This plugin is in **beta**. It has only had limited testing, on a handful of cities and setups, and is not guaranteed to be free of bugs.
+> Please report the ones you find in the [issues](https://github.com/byjtew/cesium-streetlights-unreal/issues).
 
 ## Features
 
@@ -46,6 +46,10 @@ Releases are precompiled for Unreal Engine 5.8, no C++ build is required:
 | Linux    | ❌     | ✅            |
 
 Linux games are packaged from a Windows editor. Opening the plugin in a Linux editor requires compiling it there.
+
+### Unreal Engine 5.9
+
+The plugin compiles on Unreal Engine 5.9 without any change, but there is no precompiled release for it yet: Cesium for Unreal has no 5.9 release either, so both have to be compiled from source there.
 
 ## Installation from Fab
 
